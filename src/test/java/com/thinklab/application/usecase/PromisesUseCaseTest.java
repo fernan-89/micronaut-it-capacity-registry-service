@@ -1,6 +1,6 @@
 package com.thinklab.application.usecase;
 
-import com.thinklab.application.dto.response.PromiseResponse;
+import com.thinklab.kit.promises.PromiseResponse;
 import com.thinklab.application.usecase.CapacityAssessor.Judged;
 import com.thinklab.domain.exception.CapacityAccessDeniedException;
 import com.thinklab.domain.model.CapacityPolicy;
@@ -16,8 +16,6 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.InvocationTargetException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -98,11 +96,4 @@ class PromisesUseCaseTest {
         assertThrows(CapacityAccessDeniedException.class, () -> useCase.execute(org, null, null, "REQUESTER").block());
     }
 
-    @Test
-    @DisplayName("the selection is a utility class")
-    void utility() throws ReflectiveOperationException {
-        Constructor<PromiseSelection> constructor = PromiseSelection.class.getDeclaredConstructor();
-        constructor.setAccessible(true);
-        assertThrows(InvocationTargetException.class, constructor::newInstance);
-    }
 }

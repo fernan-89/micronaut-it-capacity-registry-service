@@ -16,7 +16,7 @@ import com.thinklab.application.usecase.RetrieveCapacityPolicyUseCase;
 import com.thinklab.application.usecase.RetrieveCapacitySampleUseCase;
 import com.thinklab.application.usecase.RetrieveCapacitySamplesUseCase;
 import com.thinklab.application.usecase.RetrievePromisesUseCase;
-import com.thinklab.application.dto.response.PromiseResponse;
+import com.thinklab.kit.promises.PromiseResponse;
 import com.thinklab.application.usecase.UpdateCapacityPolicyUseCase;
 import com.thinklab.domain.model.CapacityPolicy.Forecast;
 import com.thinklab.domain.model.CapacityPolicy.Level;

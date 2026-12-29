@@ -3,7 +3,7 @@ package com.thinklab.infrastructure.adapter.in.web;
 import com.thinklab.application.dto.request.InitiateCapacityPolicyRequest;
 import com.thinklab.application.dto.request.ReportCapacitySampleRequest;
 import com.thinklab.application.dto.request.UpdateCapacityPolicyRequest;
-import com.thinklab.application.dto.response.PromiseResponse;
+import com.thinklab.kit.promises.PromiseResponse;
 import com.thinklab.application.dto.response.AuditEntryResponse;
 import com.thinklab.application.dto.response.CapacityPolicyResponse;
 import com.thinklab.application.dto.response.CapacitySampleResponse;

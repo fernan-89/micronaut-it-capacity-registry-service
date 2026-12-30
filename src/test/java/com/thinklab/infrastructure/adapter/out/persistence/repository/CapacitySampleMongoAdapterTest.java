@@ -12,6 +12,7 @@ import com.thinklab.domain.model.CapacitySample;
 import com.thinklab.domain.repository.CapacitySampleRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.CapacitySampleDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.CapacitySampleDocument.CapacitySamplePersistenceMapper;
+import com.thinklab.kit.data.ServiceDatabase;
 import org.bson.BsonDocument;
 import org.bson.BsonObjectId;
 import org.bson.conversions.Bson;
@@ -56,7 +57,6 @@ class CapacitySampleMongoAdapterTest {
         MongoDatabase database = mock(MongoDatabase.class);
         collection = mock(MongoCollection.class);
         when(client.getDatabase("cap_test")).thenReturn(database);
-        when(client.getDatabase("thinklab_it_capacity_registry_db")).thenReturn(database);
         when(database.getCollection("capacity_samples", CapacitySampleDocument.class)).thenReturn(collection);
         when(collection.withCodecRegistry(any())).thenReturn(collection);
     }
@@ -109,17 +109,16 @@ class CapacitySampleMongoAdapterTest {
     }
 
     @Test
-    @DisplayName("create answers the sample as created; the lookups are scoped to the organisation; the URI may omit the database and must not be null")
+    @DisplayName("create answers the sample as created; the lookups are scoped to the organisation")
     void lookups() {
         CapacitySample sample = sample(1, Instant.now());
         when(collection.insertOne(any(CapacitySampleDocument.class))).thenReturn(Mono.just(InsertOneResult.acknowledged(new BsonObjectId(new ObjectId()))));
         finds(sample);
-        CapacitySampleMongoRepositoryAdapter adapter = new CapacitySampleMongoRepositoryAdapter(client, "mongodb://localhost:27017");
+        CapacitySampleMongoRepositoryAdapter adapter = new CapacitySampleMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.create(sample)).assertNext(stored -> assertTrue(stored.created())).verifyComplete();
         StepVerifier.create(adapter.findById(sample.getId(), org)).assertNext(found -> assertEquals(sample.getId(), found.getId())).verifyComplete();
         StepVerifier.create(adapter.findByNaturalKey(org, sample.getPolicyId(), sample.getMeasuredAt())).expectNextCount(1).verifyComplete();
-        assertThrows(NullPointerException.class, () -> new CapacitySampleMongoRepositoryAdapter(client, null));
     }
 
     @Test
@@ -128,7 +127,7 @@ class CapacitySampleMongoAdapterTest {
         CapacitySample sample = sample(1, Instant.now());
         when(collection.insertOne(any(CapacitySampleDocument.class))).thenReturn(Mono.error(writeError(11000))).thenReturn(Mono.error(writeError(1)));
         finds(sample);
-        CapacitySampleMongoRepositoryAdapter adapter = new CapacitySampleMongoRepositoryAdapter(client, URI);
+        CapacitySampleMongoRepositoryAdapter adapter = new CapacitySampleMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.create(sample)).assertNext(stored -> {
             assertFalse(stored.created());
@@ -142,7 +141,7 @@ class CapacitySampleMongoAdapterTest {
     void list() {
         CapacitySample sample = sample(1, Instant.now());
         FindPublisher<CapacitySampleDocument> publisher = finds(sample);
-        CapacitySampleMongoRepositoryAdapter adapter = new CapacitySampleMongoRepositoryAdapter(client, URI);
+        CapacitySampleMongoRepositoryAdapter adapter = new CapacitySampleMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.findAll(org, null, 5)).expectNextCount(1).verifyComplete();
         StepVerifier.create(adapter.findAll(org, sample.getPolicyId(), 7)).expectNextCount(1).verifyComplete();
@@ -162,7 +161,7 @@ class CapacitySampleMongoAdapterTest {
         CapacitySample newer = sample(2, base.plusSeconds(60));
         CapacitySample older = sample(1, base);
         FindPublisher<CapacitySampleDocument> publisher = finds(newer, older);
-        CapacitySampleMongoRepositoryAdapter adapter = new CapacitySampleMongoRepositoryAdapter(client, URI);
+        CapacitySampleMongoRepositoryAdapter adapter = new CapacitySampleMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.findSince(org, newer.getPolicyId(), base.minusSeconds(10)).map(CapacitySample::getValue)).expectNext(1.0, 2.0).verifyComplete();
 

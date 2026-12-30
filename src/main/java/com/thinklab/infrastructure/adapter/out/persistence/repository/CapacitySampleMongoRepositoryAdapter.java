@@ -1,29 +1,21 @@
 package com.thinklab.infrastructure.adapter.out.persistence.repository;
 
-import com.mongodb.ConnectionString;
-import com.mongodb.MongoClientSettings;
-import com.mongodb.MongoWriteException;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Sorts;
-import com.mongodb.reactivestreams.client.MongoClient;
 import com.mongodb.reactivestreams.client.MongoCollection;
 import com.thinklab.domain.model.CapacitySample;
 import com.thinklab.domain.repository.CapacitySampleRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.CapacitySampleDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.CapacitySampleDocument.CapacitySamplePersistenceMapper;
-import io.micronaut.context.annotation.Property;
+import com.thinklab.kit.data.MongoFailures;
+import com.thinklab.kit.data.ServiceDatabase;
 import jakarta.inject.Singleton;
-import org.bson.codecs.configuration.CodecRegistries;
-import org.bson.codecs.configuration.CodecRegistry;
-import org.bson.codecs.pojo.PojoCodecProvider;
 import org.bson.conversions.Bson;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
-import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -40,31 +32,21 @@ public class CapacitySampleMongoRepositoryAdapter implements CapacitySampleRepos
     private static final String FIELD_POLICY = "policyId";
     private static final String FIELD_MEASURED_AT = "measuredAt";
 
-    private static final CodecRegistry POJO_CODEC_REGISTRY = CodecRegistries.fromRegistries(
-            MongoClientSettings.getDefaultCodecRegistry(),
-            CodecRegistries.fromProviders(PojoCodecProvider.builder().automatic(true).build())
-    );
+    private final ServiceDatabase database;
 
-    private final MongoClient mongoClient;
-    private final String database;
-
-    public CapacitySampleMongoRepositoryAdapter(MongoClient mongoClient, @Property(name = "mongodb.uri") String mongoUri) {
-        this.mongoClient = mongoClient;
-        String configured = new ConnectionString(Objects.requireNonNull(mongoUri, "mongodb.uri cannot be null.")).getDatabase();
-        this.database = configured != null ? configured : CapacityPolicyMongoRepositoryAdapter.DEFAULT_DATABASE;
+    public CapacitySampleMongoRepositoryAdapter(ServiceDatabase database) {
+        this.database = database;
     }
 
     private MongoCollection<CapacitySampleDocument> getCollection() {
-        return mongoClient.getDatabase(database).getCollection(COLLECTION_NAME, CapacitySampleDocument.class).withCodecRegistry(POJO_CODEC_REGISTRY);
+        return database.collection(COLLECTION_NAME, CapacitySampleDocument.class);
     }
 
     @Override
     public Mono<Stored> create(CapacitySample sample) {
         return Mono.from(getCollection().insertOne(CapacitySamplePersistenceMapper.toDocument(sample)))
                 .map(result -> new Stored(sample, true))
-                .onErrorResume(MongoWriteException.class, error -> error.getError().getCode() == CapacityPolicyMongoRepositoryAdapter.DUPLICATE_KEY
-                        ? findByNaturalKey(sample.getOrganisationId(), sample.getPolicyId(), sample.getMeasuredAt()).map(existing -> new Stored(existing, false))
-                        : Mono.error(error));
+                .onErrorResume(MongoFailures::isDuplicateKey, error -> findByNaturalKey(sample.getOrganisationId(), sample.getPolicyId(), sample.getMeasuredAt()).map(existing -> new Stored(existing, false)));
     }
 
     @Override
